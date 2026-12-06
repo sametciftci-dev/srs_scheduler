@@ -2,6 +2,7 @@ import 'card.dart';
 import 'fsrs.dart';
 import 'rating.dart';
 import 'review_log.dart';
+import 'sm2.dart';
 
 /// A spaced repetition algorithm.
 ///
@@ -9,7 +10,7 @@ import 'review_log.dart';
 /// algorithms is a one-line change:
 ///
 /// ```dart
-/// final Scheduler scheduler = FsrsScheduler();
+/// final Scheduler scheduler = FsrsScheduler(); // or Sm2Scheduler()
 /// final (card, log) = scheduler.review(Card.create(), Rating.good, DateTime.now());
 /// ```
 abstract class Scheduler {
@@ -24,6 +25,8 @@ abstract class Scheduler {
     switch (json['algorithm']) {
       case FsrsScheduler.algorithmName:
         return FsrsScheduler.fromJson(json);
+      case Sm2Scheduler.algorithmName:
+        return Sm2Scheduler.fromJson(json);
       default:
         throw FormatException('Unknown algorithm "${json['algorithm']}".');
     }
