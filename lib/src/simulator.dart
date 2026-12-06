@@ -121,6 +121,22 @@ class SimulationResult {
   double get averageDailyReviews =>
       dailyReviews.isEmpty ? 0 : totalReviews / dailyReviews.length;
 
+  /// Number of cards introduced over the whole simulation.
+  int get cardsSeen => dailyNewCards.fold(0, (a, b) => a + b);
+
+  /// Expected number of cards the learner remembers at the end of the last
+  /// day: the final [dailyRetention] times [cardsSeen].
+  double get rememberedCards =>
+      dailyRetention.isEmpty ? 0 : dailyRetention.last * cardsSeen;
+
+  /// [totalReviews] divided by [rememberedCards]: how many reviews each card
+  /// still remembered at the end cost. Lower is more efficient. `0` if no
+  /// card is remembered.
+  double get reviewsPerRememberedCard {
+    final remembered = rememberedCards;
+    return remembered == 0 ? 0 : totalReviews / remembered;
+  }
+
   @override
   String toString() =>
       'SimulationResult(${dailyReviews.length} days, $totalReviews reviews, '

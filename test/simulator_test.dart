@@ -75,6 +75,31 @@ void main() {
       expect(r.reviewSuccessRate, 0);
       expect(r.dailyRetention, everyElement(0));
       expect(r.averageDailyReviews, 0);
+      expect(r.cardsSeen, 0);
+      expect(r.rememberedCards, 0);
+      expect(r.reviewsPerRememberedCard, 0);
+    });
+
+    test('counts reviews per remembered card', () {
+      final r = sim(FsrsScheduler(), cards: 100, days: 30).run();
+      expect(r.cardsSeen, 100);
+      expect(r.rememberedCards, closeTo(r.dailyRetention.last * 100, 1e-9));
+      expect(r.rememberedCards, inExclusiveRange(0, 100));
+      expect(
+        r.reviewsPerRememberedCard,
+        closeTo(r.totalReviews / r.rememberedCards, 1e-9),
+      );
+      // Every remembered card took at least its first view.
+      expect(r.reviewsPerRememberedCard, greaterThan(1));
+
+      final made = SimulationResult(
+        dailyReviews: const [4, 2],
+        dailyNewCards: const [2, 0],
+        dailyRetention: const [1, 0.5],
+        reviewSuccessRate: 1,
+      );
+      expect(made.rememberedCards, 1);
+      expect(made.reviewsPerRememberedCard, 6);
     });
 
     test('summarizes itself', () {
