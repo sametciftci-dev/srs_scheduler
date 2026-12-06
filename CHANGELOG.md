@@ -9,4 +9,4 @@
   JSON settings.
 - Immutable, JSON-serializable `Card` and `ReviewLog`.
 - `Simulator` with a seeded learner model for comparing daily workload and
-  retention.
+  retention, including reviews per remembered card.

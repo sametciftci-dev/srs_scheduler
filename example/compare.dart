@@ -13,29 +13,45 @@ const days = 365;
 const newCardsPerDay = 20;
 const seed = 42;
 
+SimulationResult simulate(Scheduler scheduler) => Simulator(
+  scheduler: scheduler,
+  cardCount: cardCount,
+  days: days,
+  newCardsPerDay: newCardsPerDay,
+  seed: seed,
+).run();
+
+String percent(double x) => '${(x * 100).toStringAsFixed(1)}%';
+
 void main() {
+  // The two runs drawn in the chart.
   final runs = {
-    'FSRS (90% target)': Simulator(
-      scheduler: FsrsScheduler(),
-      cardCount: cardCount,
-      days: days,
-      newCardsPerDay: newCardsPerDay,
-      seed: seed,
-    ).run(),
-    'SM-2': Simulator(
-      scheduler: Sm2Scheduler(),
-      cardCount: cardCount,
-      days: days,
-      newCardsPerDay: newCardsPerDay,
-      seed: seed,
-    ).run(),
+    'FSRS (90% target)': simulate(FsrsScheduler()),
+    'SM-2': simulate(Sm2Scheduler()),
   };
-  for (final MapEntry(key: name, value: r) in runs.entries) {
+  // Extra FSRS settings for the table only.
+  final table = {
+    ...runs,
+    'FSRS, no same-day steps': simulate(
+      FsrsScheduler(learningSteps: const [], relearningSteps: const []),
+    ),
+    'FSRS, 85% target': simulate(FsrsScheduler(desiredRetention: 0.85)),
+  };
+
+  // A Markdown table, as used in the README.
+  print(
+    '| | Reviews in a year | Per day | Recall at review | Average retention '
+    '| Remembered at the end | Reviews per remembered card |',
+  );
+  print('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
+  for (final MapEntry(key: name, value: r) in table.entries) {
     print(
-      '$name: ${r.totalReviews} reviews, '
-      '${r.averageDailyReviews.toStringAsFixed(1)}/day, '
-      'recall at review ${(r.reviewSuccessRate * 100).toStringAsFixed(1)}%, '
-      'average retention ${(r.averageRetention * 100).toStringAsFixed(1)}%',
+      '| $name | ${r.totalReviews} '
+      '| ${r.averageDailyReviews.toStringAsFixed(1)} '
+      '| ${percent(r.reviewSuccessRate)} '
+      '| ${percent(r.averageRetention)} '
+      '| ${r.rememberedCards.round()} of ${r.cardsSeen} '
+      '| ${r.reviewsPerRememberedCard.toStringAsFixed(1)} |',
     );
   }
   final out = File('doc/simulation.png');

@@ -51,6 +51,7 @@ final result = Simulator(
 print(result.dailyReviews);       // reviews on each day
 print(result.averageRetention);   // estimated share of cards remembered
 print(result.reviewSuccessRate);  // share of reviews answered correctly
+print(result.reviewsPerRememberedCard); // cost of each card kept
 ```
 
 The simulated learner's memory follows the FSRS-6 model with default weights,
@@ -61,17 +62,26 @@ logs. Runs with the same seed are identical. You can cap daily reviews with
 The chart above comes from [`example/compare.dart`](example/compare.dart)
 (2000 cards, 20 new per day, 365 days, seed 42):
 
-| | Reviews in a year | Per day | Recall at review | Average retention |
-| --- | ---: | ---: | ---: | ---: |
-| FSRS, 90% target | 26,282 | 72.0 | 89.4% | 94.3% |
-| SM-2 | 18,897 | 51.8 | 89.2% | 94.1% |
+| | Reviews in a year | Per day | Recall at review | Average retention | Remembered at the end | Reviews per remembered card |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| FSRS, 90% target | 26,282 | 72.0 | 89.4% | 94.3% | 1,892 of 2,000 | 13.9 |
+| SM-2 | 18,897 | 51.8 | 89.2% | 94.1% | 1,854 of 2,000 | 10.2 |
+| FSRS, no same-day steps | 20,630 | 56.5 | 89.0% | 94.6% | 1,899 of 2,000 | 10.9 |
+| FSRS, 85% target | 21,097 | 57.8 | 84.6% | 91.3% | 1,835 of 2,000 | 11.5 |
+
+*Remembered at the end* is the expected number of cards the learner would
+recall on the last day. *Reviews per remembered card* is the year's reviews
+divided by that number (`result.reviewsPerRememberedCard`), so lower means
+less work for each card kept. The first three rows recall about 89% at
+review, so they compare the cost of the same recall rate.
 
 FSRS hits its 90% target almost exactly. In this setup SM-2 needs fewer
 reviews, mostly because FSRS's default same-day learning steps (1 and 10
-minutes) count as reviews. FSRS with `learningSteps: []` needs 20,630, and
-`desiredRetention: 0.85` brings it to 21,097. Since the simulated learner
-remembers the way FSRS assumes, read the numbers as a comparison under the
-FSRS memory model, not as a verdict on real learners.
+minutes) count as reviews. FSRS with `learningSteps: []` and
+`relearningSteps: []` needs 20,630, and `desiredRetention: 0.85` brings it to
+21,097. Since the simulated learner remembers the way FSRS assumes, read the
+numbers as a comparison under the FSRS memory model, not as a verdict on real
+learners.
 
 ## SM-2 or FSRS?
 
