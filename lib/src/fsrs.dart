@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'card.dart';
 import 'card_state.dart';
+import 'fsrs_model.dart';
 import 'json.dart';
 import 'rating.dart';
 import 'review_log.dart';
@@ -43,8 +44,7 @@ class FsrsScheduler extends Scheduler {
        learningSteps = List.unmodifiable(learningSteps),
        relearningSteps = List.unmodifiable(relearningSteps) {
     _validate();
-    _decay = -this.parameters[20];
-    _factor = math.pow(0.9, 1 / _decay).toDouble() - 1;
+    _model = FsrsModel(this.parameters);
   }
 
   /// Restores a scheduler written by [toJson].
@@ -85,9 +85,13 @@ class FsrsScheduler extends Scheduler {
     0.0912, 0.0658, 0.1542,
   ];
 
-  static const _minStability = 0.001;
   static const _lowerBounds = <double>[
-    _minStability, _minStability, _minStability, _minStability, 1.0, 0.001, //
+    FsrsModel.minStability,
+    FsrsModel.minStability,
+    FsrsModel.minStability,
+    FsrsModel.minStability,
+    1.0,
+    0.001, //
     0.001, 0.001, 0.0, 0.0, 0.001, 0.001, 0.001, 0.001, 0.0, 0.0, 1.0, 0.0,
     0.0, 0.0, 0.1,
   ];
@@ -114,8 +118,7 @@ class FsrsScheduler extends Scheduler {
   /// Whether intervals of 3 days or more are fuzzed.
   final bool enableFuzzing;
 
-  late final double _decay;
-  late final double _factor;
+  late final FsrsModel _model;
 
   @override
   String get algorithm => algorithmName;
@@ -165,7 +168,7 @@ class FsrsScheduler extends Scheduler {
     final s = card.stability;
     if (last == null || s == null) return 0;
     final elapsed = math.max(0, wholeDaysBetween(last, now.toUtc()));
-    return math.pow(1 + _factor * elapsed / s, _decay).toDouble();
+    return _model.retrievability(elapsed.toDouble(), s);
   }
 
   @override
@@ -186,16 +189,16 @@ class FsrsScheduler extends Scheduler {
 
     // Update the memory state.
     if (stability == null || difficulty == null) {
-      stability = _initialStability(rating);
-      difficulty = _clampDifficulty(_initialDifficulty(rating));
+      stability = _model.initialStability(rating);
+      difficulty = _model.initialDifficulty(rating);
     } else {
       if (sameDay) {
-        stability = _shortTermStability(stability, rating);
+        stability = _model.shortTermStability(stability, rating);
       } else {
         final r = retrievability(card, t);
-        stability = _nextStability(difficulty, stability, r, rating);
+        stability = _model.nextStability(difficulty, stability, r, rating);
       }
-      difficulty = _nextDifficulty(difficulty, rating);
+      difficulty = _model.nextDifficulty(difficulty, rating);
     }
 
     // Pick the next interval.
@@ -284,64 +287,14 @@ class FsrsScheduler extends Scheduler {
 
   // ----------------------------------------------------------- formulas
 
-  double _clampStability(double s) => math.max(s, _minStability);
-
-  double _clampDifficulty(double d) => d.clamp(1.0, 10.0);
-
-  double _initialStability(Rating rating) =>
-      _clampStability(parameters[rating.value - 1]);
-
-  double _initialDifficulty(Rating rating) =>
-      parameters[4] - math.exp(parameters[5] * (rating.value - 1)) + 1;
-
   /// The interval in whole days for [stability], from 1 to [maximumInterval].
   int nextIntervalDays(double stability) {
-    final raw =
-        stability /
-        _factor *
-        (math.pow(desiredRetention, 1 / _decay).toDouble() - 1);
+    final raw = _model.intervalFor(stability, desiredRetention);
     return roundHalfEven(raw).clamp(1, maximumInterval);
   }
 
   Duration _reviewInterval(double stability) =>
       Duration(days: nextIntervalDays(stability));
-
-  double _shortTermStability(double stability, Rating rating) {
-    var increase =
-        math.exp(parameters[17] * (rating.value - 3 + parameters[18])) *
-        math.pow(stability, -parameters[19]);
-    if (rating.isPass) increase = math.max(increase, 1.0);
-    return _clampStability(stability * increase);
-  }
-
-  double _nextDifficulty(double difficulty, Rating rating) {
-    final target = _initialDifficulty(Rating.easy);
-    final delta = -(parameters[6] * (rating.value - 3));
-    final damped = difficulty + (10.0 - difficulty) * delta / 9.0;
-    return _clampDifficulty(
-      parameters[7] * target + (1 - parameters[7]) * damped,
-    );
-  }
-
-  double _nextStability(double d, double s, double r, Rating rating) {
-    final next = rating == Rating.again
-        ? math.min(
-            parameters[11] *
-                math.pow(d, -parameters[12]) *
-                (math.pow(s + 1, parameters[13]) - 1) *
-                math.exp((1 - r) * parameters[14]),
-            s / math.exp(parameters[17] * parameters[18]),
-          )
-        : s *
-              (1 +
-                  math.exp(parameters[8]) *
-                      (11 - d) *
-                      math.pow(s, -parameters[9]) *
-                      (math.exp((1 - r) * parameters[10]) - 1) *
-                      (rating == Rating.hard ? parameters[15] : 1) *
-                      (rating == Rating.easy ? parameters[16] : 1));
-    return _clampStability(next.toDouble());
-  }
 
   static const _fuzzRanges = [(2.5, 7.0, 0.15), (7.0, 20.0, 0.1)];
 
