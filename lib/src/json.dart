@@ -1,4 +1,6 @@
 // Typed readers for JSON maps, with clear errors for malformed input.
+// Internal; not exported.
+// ignore_for_file: public_member_api_docs
 
 Never _bad(String key, String expected, Object? value) => throw FormatException(
   '"$key" must be $expected, got ${value.runtimeType}.',
